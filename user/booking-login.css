@@ -1,4 +1,4 @@
-/* Contact-details step shown before a customer confirms a booking. */
+/* Reserve dialog: loading screen, then the booking status. */
 .booking-dialog { text-align: left; }
 .booking-dialog h2 { font-size: 24px; }
 .order-review { margin: 20px 0 18px; padding: 13px 14px; border: 1px solid #e3e9e1; border-radius: 8px; background: #f9fbf7; }
@@ -6,11 +6,14 @@
 .order-review strong { display: block; color: #3b5442; font: 600 16px 'Playfair Display', Georgia, serif; }
 .order-review div { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; color: #7a897c; font-size: 10px; }
 .order-review div span:last-child { color: #496b54; font-weight: 700; }
-.customer-details-form { display: grid; gap: 12px; }
-.customer-details-form label { display: grid; gap: 6px; color: #526456; font-size: 10px; font-weight: 700; }
-.customer-details-form input { width: 100%; height: 40px; padding: 0 10px; border: 1px solid #dfe6dd; border-radius: 6px; outline: 0; color: #344b3c; font: 11px 'DM Sans', sans-serif; }
-.customer-details-form input:focus { border-color: #779178; box-shadow: 0 0 0 3px #eef3ec; }
-.customer-details-form input::placeholder { color: #abb4ab; }
+.booking-loading { display: grid; justify-items: center; gap: 6px; padding: 18px 0 8px; text-align: center; }
+.booking-loading[hidden] { display: none; }
+.booking-spinner { width: 38px; height: 38px; margin-bottom: 12px; border: 3px solid #e3e9e1; border-top-color: #496b54; border-radius: 50%; animation: booking-spin .8s linear infinite; }
+@keyframes booking-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .booking-spinner { animation-duration: 2.4s; } }
+.booking-status-pill { padding: 2px 9px; border-radius: 999px; background: #eef2eb; }
+.booking-dialog #booking-success .order-review { text-align: left; }
+.booking-dialog #booking-error form { margin-top: 18px; }
 .confirm-booking-button { display: flex; align-items: center; justify-content: center; gap: 10px; height: 42px; margin-top: 5px; border: 0; border-radius: 6px; background: #496b54; color: #fff; font: 600 10px 'DM Sans', sans-serif; cursor: pointer; }
 .confirm-booking-button:hover { background: #3d5e47; }
 .booking-dialog #booking-success { text-align: center; }

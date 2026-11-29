@@ -40,24 +40,25 @@
 
   <dialog class="booking-dialog" id="booking-dialog" aria-labelledby="booking-dialog-title">
     <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
-    <section id="booking-checkout">
-      <p class="eyebrow">CHECK YOUR DETAILS</p>
-      <h2 id="booking-dialog-title">Complete your booking</h2>
-      <p class="dialog-copy">Your contact details help the shop prepare your reservation.</p>
-      <div class="order-review" aria-live="polite">
+    <section id="booking-loading" class="booking-loading" role="status">
+      <div class="booking-spinner" aria-hidden="true"></div>
+      <p class="eyebrow">ONE MOMENT</p>
+      <h2 id="booking-loading-title">Reserving your food…</h2>
+      <p class="dialog-copy" id="booking-loading-item"></p>
+    </section>
+    <section id="booking-success" hidden>
+      <div class="dialog-mark">✓</div><p class="eyebrow">YOU’RE ALL SET</p><h2 id="booking-success-title" tabindex="-1">Reservation requested</h2>
+      <div class="order-review">
         <span class="review-label">YOUR RESERVATION</span>
         <strong id="review-product">—</strong>
         <div><span id="review-quantity">Quantity: —</span><span id="review-total">Total: —</span></div>
+        <div><span>Status</span><span class="booking-status-pill" id="review-status">Requested</span></div>
       </div>
-      <form id="customer-details-form" class="customer-details-form">
-        <label for="customer-name">Full name<input id="customer-name" name="customerName" type="text" autocomplete="name" placeholder="e.g. Mika Tanaka" required></label>
-        <label for="customer-email">Email address<input id="customer-email" name="customerEmail" type="email" autocomplete="email" placeholder="you@example.com" required></label>
-        <label for="customer-phone">Phone number<input id="customer-phone" name="customerPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="e.g. 090-1234-5678" required></label>
-        <button class="confirm-booking-button" type="submit">Confirm booking <span aria-hidden="true">→</span></button>
-      </form>
+      <p class="dialog-copy" id="booking-confirmation"></p><a class="dialog-link" href="bookings.html?v=customer-login">View my bookings →</a>
     </section>
-    <section id="booking-success" hidden>
-      <div class="dialog-mark">✓</div><p class="eyebrow">YOU’RE ALL SET</p><h2 id="booking-success-title" tabindex="-1">Reservation requested</h2><p class="dialog-copy" id="booking-confirmation"></p><a class="dialog-link" href="bookings.html">View my bookings →</a>
+    <section id="booking-error" hidden>
+      <p class="eyebrow">NOT RESERVED</p><h2 id="booking-error-title" tabindex="-1">Could not reserve</h2><p class="dialog-copy" id="booking-error-message"></p>
+      <form method="dialog"><button class="confirm-booking-button">Close</button></form>
     </section>
   </dialog>
 
@@ -70,19 +71,15 @@
     const foodGrid = document.querySelector('#food-grid');
     const sourceNotice = document.querySelector('#source-notice');
     const bookingDialog = document.querySelector('#booking-dialog');
-    const customerDetailsForm = document.querySelector('#customer-details-form');
-    fetch('/api/customer/me').then(response => response.ok ? response.json() : null).then(customer => {
+    // Only signed-in customers can reserve. The server takes the name and email from the account.
+    const signedInCustomer = fetch('/api/customer/me', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).catch(() => null);
+    signedInCustomer.then(customer => {
       if (customer) {
         const link = document.querySelector('#customer-account');
         link.textContent = 'My account';
         link.href = 'account.html';
-        document.querySelector('#customer-name').value = customer.name;
-        document.querySelector('#customer-email').value = customer.email;
-        customerDetailsForm.dataset.name = customer.name;
-        customerDetailsForm.dataset.email = customer.email;
       }
-    }).catch(() => {});
-    let selectedBooking = null;
+    });
 
     // Demo food appears when no shop-owner items have been saved yet.
     const demoFood = [
@@ -113,6 +110,7 @@
     }
 
     async function renderFoodItems() {
+      const customer = await signedInCustomer;
       let foodItems;
       try {
         const response = await fetch('/api/items');
@@ -175,13 +173,14 @@
         }
         quantitySelect.disabled = itemIsSoldOut;
         quantityLabel.append(quantitySelect);
-        const bookButton = makeElement('button', 'book-button', itemIsSoldOut ? 'Sold out' : 'Reserve now');
+        const bookButton = makeElement('button', 'book-button', itemIsSoldOut ? 'Sold out' : customer ? 'Reserve now' : 'Sign in to reserve');
         bookButton.type = 'submit';
         bookButton.disabled = itemIsSoldOut;
         bookingForm.append(quantityLabel, bookButton);
         bookingForm.addEventListener('submit', event => {
           event.preventDefault();
-          openBookingLogin(item, Number(quantitySelect.value));
+          if (!customer) { location.href = 'login.html?v=customer-login'; return; }
+          reserve(item, Number(quantitySelect.value));
         });
         cardBody.append(bookingForm);
         card.append(imageArea, cardBody);
@@ -195,63 +194,42 @@
       return `¥${Number(value).toLocaleString('ja-JP')}`;
     }
 
-    function openBookingLogin(item, quantity) {
-      const salePrice = Number(item.salePrice) || 0;
-      selectedBooking = { item, quantity, salePrice, totalPrice: salePrice * quantity };
-      document.querySelector('#booking-checkout').hidden = false;
-      document.querySelector('#booking-success').hidden = true;
-      bookingDialog.setAttribute('aria-labelledby', 'booking-dialog-title');
-      document.querySelector('#review-product').textContent = item.name || 'Food special';
-      document.querySelector('#review-quantity').textContent = `Quantity: ${quantity}`;
-      document.querySelector('#review-total').textContent = salePrice ? `Total: ${formatYen(salePrice * quantity)}` : 'Total: price not set';
-      customerDetailsForm.reset();
-      if (customerDetailsForm.dataset.name) document.querySelector('#customer-name').value = customerDetailsForm.dataset.name;
-      if (customerDetailsForm.dataset.email) document.querySelector('#customer-email').value = customerDetailsForm.dataset.email;
-      bookingDialog.showModal();
+    const STATUS_LABELS = { REQUESTED: 'Requested', PICKED_UP: 'Picked up' };
+
+    function showBookingStep(step) {
+      for (const name of ['loading', 'success', 'error']) document.querySelector(`#booking-${name}`).hidden = name !== step;
+      bookingDialog.setAttribute('aria-labelledby', `booking-${step}-title`);
     }
 
-    async function makeBooking(customer) {
-      const { item, quantity, salePrice, totalPrice } = selectedBooking;
-      const booking = {
-        id: `booking-${Date.now()}`,
-        foodItemId: item.id,
-        foodName: item.name || 'Food special',
-        quantity: quantity,
-        originalPrice: Number(item.originalPrice) || null,
-        salePrice: salePrice || null,
-        totalPrice: totalPrice,
-        customerName: customer.name,
-        customerEmail: customer.email,
-        customerPhone: customer.phone,
-        deadline: item.deadline || '',
-        bookedAt: new Date().toLocaleString(),
-        status: 'Requested'
-      };
-
+    // Shows a loading screen, sends the booking, then shows its status. No form to fill in.
+    async function reserve(item, quantity) {
+      const foodName = item.name || 'Food special';
+      document.querySelector('#booking-loading-item').textContent = `${quantity} × ${foodName}`;
+      showBookingStep('loading');
+      bookingDialog.showModal();
       try {
-        const response = await fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id, quantity, customerName: customer.name, customerEmail: customer.email, customerPhone: customer.phone }) });
+        // Keep the loading screen up for a moment so it does not just flash.
+        const [response] = await Promise.all([
+          fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id, quantity }) }),
+          new Promise(resolve => setTimeout(resolve, 700))
+        ]);
+        if (response.status === 401) { location.href = 'login.html?v=customer-login'; return; }
         if (!response.ok) throw new Error('The item may be sold out or the deadline has passed. Please refresh and try again.');
         const saved = await response.json();
-        await refreshBookingBadge();
-        document.querySelector('#booking-confirmation').textContent = `Thanks, ${booking.customerName}. Booking #${saved.id} is confirmed for ${quantity} × ${booking.foodName} (${formatYen(saved.totalPrice)}).`;
-        document.querySelector('#booking-checkout').hidden = true;
-        document.querySelector('#booking-success').hidden = false;
-        bookingDialog.setAttribute('aria-labelledby', 'booking-success-title');
+        document.querySelector('#review-product').textContent = foodName;
+        document.querySelector('#review-quantity').textContent = `Quantity: ${quantity}`;
+        document.querySelector('#review-total').textContent = `Total: ${formatYen(saved.totalPrice)}`;
+        document.querySelector('#review-status').textContent = STATUS_LABELS[saved.status] || saved.status;
+        document.querySelector('#booking-confirmation').textContent = `Booking #${saved.id}. The shop will prepare it. Pick it up before ${String(item.deadline).replace('T', ' ').slice(0, 16)}.`;
+        showBookingStep('success');
         document.querySelector('#booking-success-title').focus();
+        renderFoodItems();
       } catch (error) {
-        window.alert(error.message || 'The booking could not be saved. Please try again.');
+        document.querySelector('#booking-error-message').textContent = error.message || 'Could not connect. Please try again.';
+        showBookingStep('error');
+        document.querySelector('#booking-error-title').focus();
       }
     }
-
-    customerDetailsForm.addEventListener('submit', event => {
-      event.preventDefault();
-      if (!selectedBooking) return;
-      makeBooking({
-        name: document.querySelector('#customer-name').value.trim(),
-        email: document.querySelector('#customer-email').value.trim(),
-        phone: document.querySelector('#customer-phone').value.trim()
-      });
-    });
 
     window.addEventListener('pageshow', refreshBookingBadge);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshBookingBadge(); });

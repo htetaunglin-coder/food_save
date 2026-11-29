@@ -142,11 +142,15 @@ public class StoreController {
     }
     @DeleteMapping("/owner/items/{id}") public Map<String, Boolean> delete(@PathVariable long id,HttpSession session) { if(db.update("UPDATE gs_items SET deleted=TRUE WHERE id=? AND shop_id=?",id,shop(session))==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND); return Map.of("ok",true); }
     @PostMapping("/bookings") @Transactional public Map<String, Object> book(@RequestBody Map<String,Object> input,HttpSession session) {
-        long id=positive(input,"itemId"); int qty=positive(input,"quantity"); String name=required(input,"customerName",150), email=required(input,"customerEmail",254), phone=required(input,"customerPhone",40);
-        if(!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) throw bad("Invalid email");
+        // Only signed-in customers can reserve. Name and email come from the account, so the page asks for nothing.
+        Object customerId=session.getAttribute("customerId");
+        if(!(customerId instanceof Long)) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Please sign in to reserve");
+        var account=db.queryForList("SELECT name,email FROM gs_customers WHERE id=?",customerId);
+        if(account.isEmpty()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Please sign in to reserve");
+        long id=positive(input,"itemId"); int qty=positive(input,"quantity"); String name=(String)account.get(0).get("name"), email=(String)account.get(0).get("email"), phone="";
         var rows=db.queryForList("SELECT sale_price FROM gs_items WHERE id=? AND deleted=FALSE AND sold_out=FALSE AND deadline>NOW() AND quantity>=? FOR UPDATE",id,qty); if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT,"Item unavailable or insufficient quantity");
         String token=(String)session.getAttribute("customerToken"); if(token==null) { byte[] bytes=new byte[32]; random.nextBytes(bytes); token=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes); session.setAttribute("customerToken",token); }
-        int price=((Number)rows.get(0).get("sale_price")).intValue(); db.update("UPDATE gs_items SET quantity=quantity-? WHERE id=?",qty,id); long bookingId=insert("INSERT INTO gs_bookings(item_id,customer_token,customer_name,customer_email,customer_phone,quantity,unit_price) VALUES (?,?,?,?,?,?,?)",id,token,name,email,phone,qty,price); Object customerId=session.getAttribute("customerId"); if(customerId instanceof Long) db.update("INSERT INTO gs_customer_bookings(booking_id,customer_id) VALUES (?,?)",bookingId,customerId); db.update("INSERT INTO gs_owner_booking_notifications(booking_id) VALUES (?)",bookingId); return Map.of("id",bookingId,"totalPrice",price*qty);
+        int price=((Number)rows.get(0).get("sale_price")).intValue(); db.update("UPDATE gs_items SET quantity=quantity-? WHERE id=?",qty,id); long bookingId=insert("INSERT INTO gs_bookings(item_id,customer_token,customer_name,customer_email,customer_phone,quantity,unit_price) VALUES (?,?,?,?,?,?,?)",id,token,name,email,phone,qty,price); db.update("INSERT INTO gs_customer_bookings(booking_id,customer_id) VALUES (?,?)",bookingId,customerId); db.update("INSERT INTO gs_owner_booking_notifications(booking_id) VALUES (?)",bookingId); return Map.of("id",bookingId,"totalPrice",price*qty,"status","REQUESTED");
     }
     @GetMapping("/owner/bookings") public List<Map<String,Object>> ownerBookings(HttpSession session) { return db.queryForList("SELECT b.id,b.customer_name AS customerName,i.name AS productName,b.quantity,b.quantity*b.unit_price AS totalPrice,b.status,b.created_at AS reservedAt FROM gs_bookings b JOIN gs_items i ON b.item_id=i.id WHERE i.shop_id=? ORDER BY b.id DESC",shop(session)); }
     @GetMapping("/owner/bookings/notifications")
