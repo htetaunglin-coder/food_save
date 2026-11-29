@@ -19,8 +19,8 @@ button, a, input, select, textarea, summary { touch-action: manipulation; }
 :is(.food-title-line h3, .item-title-line h3, .booking-card-details h2, .product-name) { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
 :is(.portion-stock, .availability, .booking-status, .status-picked, .status-waiting, .item-count, .booking-id) { font-size: 11px; }
 :is(.book-button, .submit-button, .confirm-booking-button, .pickup-button, .toggle-button, .edit-button, .delete-button, .save-edit-button, .account-actions button, .account-toggle button, .show-password, #register-toggle) { min-height: 44px; font-size: 14px; }
-:is(.quantity-select, .text-field input, .deadline-card input, .item-editor input:not([type=file]), .customer-details-form input, .input-wrap input) { min-height: 44px; font-size: 16px; }
-:is(.text-field label, .deadline-copy label, .item-editor label, .customer-details-form label, form label) { font-size: 13px; }
+:is(.quantity-select, .text-field input, .deadline-card input, .item-editor input:not([type=file]), .input-wrap input) { min-height: 44px; font-size: 16px; }
+:is(.text-field label, .deadline-copy label, .item-editor label, form label) { font-size: 13px; }
 .deadline-card input { width: min(100%, 230px); }
 .food-card-body { min-width: 0; }
 .food-description { min-height: 0; }
@@ -29,7 +29,7 @@ button, a, input, select, textarea, summary { touch-action: manipulation; }
 .booking-dialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
 .dialog-close { width: 44px; height: 44px; }
 .dialog-close-form { top: 8px; right: 8px; }
-.booking-dialog #booking-checkout, .booking-dialog #booking-success { padding-top: 20px; }
+.booking-dialog #booking-loading, .booking-dialog #booking-success, .booking-dialog #booking-error { padding-top: 20px; }
 .upload-area { padding: 16px; text-align: center; }
 .item-editor input[type=file] { font-size: 13px; }
 .form-panel { min-width: 0; }

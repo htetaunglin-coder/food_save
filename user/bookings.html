@@ -31,7 +31,8 @@
   <script>
     const BOOKINGS_KEY = 'good-store-bookings-v1';
     const bookingList = document.querySelector('#booking-list');
-    fetch('/api/customer/me').then(response => response.ok ? response.json() : null).then(customer => { if (customer) { const link = document.querySelector('#customer-account'); link.textContent = 'My account'; link.href = 'account.html'; } }).catch(() => {});
+    const signedInCustomer = fetch('/api/customer/me', { cache: 'no-store' }).then(response => response.ok ? response.json() : null).catch(() => null);
+    signedInCustomer.then(customer => { if (customer) { const link = document.querySelector('#customer-account'); link.textContent = 'My account'; link.href = 'account.html'; } });
 
     function readBookings() {
       // Later, replace this localStorage code with: fetch('/api/bookings')
@@ -62,10 +63,12 @@
       if (bookings.length === 0) {
         const empty = makeElement('section', 'empty-bookings');
         empty.append(makeElement('span', 'empty-plate', '🍽️'));
-        empty.append(makeElement('h2', '', 'Nothing reserved yet'));
-        empty.append(makeElement('p', '', 'When you reserve a food special, it will show up here.'));
-        const link = makeElement('a', 'book-button empty-link', 'Browse food →');
-        link.href = 'index.html?v=customer-login';
+        // Reserving needs an account, so a signed-out visitor is asked to sign in.
+        const signedIn = Boolean(await signedInCustomer);
+        empty.append(makeElement('h2', '', signedIn ? 'Nothing reserved yet' : 'Sign in to see your bookings'));
+        empty.append(makeElement('p', '', signedIn ? 'When you reserve a food special, it will show up here.' : 'Your reservations are saved to your account.'));
+        const link = makeElement('a', 'book-button empty-link', signedIn ? 'Browse food →' : 'Sign in →');
+        link.href = signedIn ? 'index.html?v=customer-login' : 'login.html?v=customer-login';
         empty.append(link);
         bookingList.append(empty);
         return;

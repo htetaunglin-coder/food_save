@@ -38,7 +38,7 @@
     <footer class="site-footer"><a class="brand" href="index.html?v=customer-login"><span class="brand-mark">g</span><span>the good store</span></a><span>Good things are better shared.</span><span>© 2025 The Good Store</span></footer>
   </div>
 
-  <dialog class="booking-dialog" id="booking-dialog" aria-labelledby="booking-dialog-title">
+  <dialog class="booking-dialog" id="booking-dialog" aria-labelledby="booking-loading-title">
     <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close">×</button></form>
     <section id="booking-loading" class="booking-loading" role="status">
       <div class="booking-spinner" aria-hidden="true"></div>
@@ -175,6 +175,7 @@
         quantityLabel.append(quantitySelect);
         const bookButton = makeElement('button', 'book-button', itemIsSoldOut ? 'Sold out' : customer ? 'Reserve now' : 'Sign in to reserve');
         bookButton.type = 'submit';
+        bookButton.dataset.itemId = item.id;
         bookButton.disabled = itemIsSoldOut;
         bookingForm.append(quantityLabel, bookButton);
         bookingForm.addEventListener('submit', event => {
@@ -196,15 +197,33 @@
 
     const STATUS_LABELS = { REQUESTED: 'Requested', PICKED_UP: 'Picked up' };
 
+    let bookingInProgress = false;
+    let bookedItemId = null;
+
     function showBookingStep(step) {
       for (const name of ['loading', 'success', 'error']) document.querySelector(`#booking-${name}`).hidden = name !== step;
       bookingDialog.setAttribute('aria-labelledby', `booking-${step}-title`);
+      // The customer cannot close the dialog while the booking is being saved.
+      document.querySelector('.dialog-close-form').style.visibility = step === 'loading' ? 'hidden' : '';
     }
+    bookingDialog.addEventListener('cancel', event => { if (bookingInProgress) event.preventDefault(); });
+    // Update the stock numbers after the dialog closes, then put focus back on the same card.
+    bookingDialog.addEventListener('close', async () => {
+      if (bookedItemId === null) return;
+      const itemId = bookedItemId;
+      bookedItemId = null;
+      await renderFoodItems();
+      const button = foodGrid.querySelector(`.book-button[data-item-id="${itemId}"]`);
+      (button && !button.disabled ? button : document.querySelector('#main-content')).focus();
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted && bookingDialog.open) bookingDialog.close(); });
 
     // Shows a loading screen, sends the booking, then shows its status. No form to fill in.
     async function reserve(item, quantity) {
       const foodName = item.name || 'Food special';
       document.querySelector('#booking-loading-item').textContent = `${quantity} × ${foodName}`;
+      if (bookingInProgress) return;
+      bookingInProgress = true;
       showBookingStep('loading');
       bookingDialog.showModal();
       try {
@@ -213,19 +232,22 @@
           fetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ itemId: item.id, quantity }) }),
           new Promise(resolve => setTimeout(resolve, 700))
         ]);
-        if (response.status === 401) { location.href = 'login.html?v=customer-login'; return; }
-        if (!response.ok) throw new Error('The item may be sold out or the deadline has passed. Please refresh and try again.');
+        if (response.status === 401) { bookingInProgress = false; bookingDialog.close(); location.href = 'login.html?v=customer-login'; return; }
+        if (response.status === 409) throw new Error('This item is sold out, or not enough is left, or the deadline has passed.');
+        if (!response.ok) throw new Error('Something went wrong. Please try again.');
         const saved = await response.json();
         document.querySelector('#review-product').textContent = foodName;
         document.querySelector('#review-quantity').textContent = `Quantity: ${quantity}`;
         document.querySelector('#review-total').textContent = `Total: ${formatYen(saved.totalPrice)}`;
         document.querySelector('#review-status').textContent = STATUS_LABELS[saved.status] || saved.status;
         document.querySelector('#booking-confirmation').textContent = `Booking #${saved.id}. The shop will prepare it. Pick it up before ${String(item.deadline).replace('T', ' ').slice(0, 16)}.`;
+        bookedItemId = item.id;
+        bookingInProgress = false;
         showBookingStep('success');
         document.querySelector('#booking-success-title').focus();
-        renderFoodItems();
       } catch (error) {
-        document.querySelector('#booking-error-message').textContent = error.message || 'Could not connect. Please try again.';
+        bookingInProgress = false;
+        document.querySelector('#booking-error-message').textContent = error instanceof TypeError ? 'Could not connect to the store. Please try again.' : error.message;
         showBookingStep('error');
         document.querySelector('#booking-error-title').focus();
       }

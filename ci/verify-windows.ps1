@@ -78,7 +78,8 @@ Check 'agent start closes its output pipe (agent does not hang)' ($r.Exited -and
 
 # 3. The server outlives the process that started it.
 Check 'server still answers after the start process exited' (Healthy)
-Check 'database and 4 tables were created automatically' ((Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='good_store'") -match '\b4\b')
+$tableCount = (Select-String -Path (Join-Path $repo 'backend\src\main\resources\schema.sql') -Pattern 'CREATE TABLE').Count
+Check "database and $tableCount tables were created automatically" ((Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='good_store'") -match "\b$tableCount\b")
 $firstPid = ServerPid
 $serverCmd = if ($firstPid) { (Get-CimInstance Win32_Process -Filter "ProcessId=$firstPid").CommandLine } else { '' }
 Check 'port 8080 belongs to java running good-store-0.1.0.jar' ($serverCmd -match 'good-store-0\.1\.0\.jar') "pid $firstPid"
@@ -113,7 +114,7 @@ Check 'reset-db deletes the database and stops the server' ($r.Code -eq 0 -and -
 $r = Run 'scripts\reset-db.ps1' @() 'no'
 Check 'reset-db without YES deletes nothing' ($r.Code -eq 0 -and $r.Text -match 'Nothing was deleted')
 $r = Run 'scripts\server.ps1' @('start', '-NoBrowser') -NonInteractive
-Check 'start after reset recreates the tables' ($r.Code -eq 0 -and ((Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='good_store'") -match '\b4\b'))
+Check 'start after reset recreates the tables' ($r.Code -eq 0 -and ((Sql "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='good_store'") -match "\b$tableCount\b"))
 
 # 8. stop
 $r = Run 'scripts\server.ps1' @('stop') -NonInteractive
