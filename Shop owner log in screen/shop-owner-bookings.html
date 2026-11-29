@@ -118,7 +118,7 @@
         main.append(topLine);
         main.append(createElement('h3', 'product-name', booking.productName));
         main.append(createElement('p', 'customer-name', `Customer · ${booking.customerName}`));
-        main.append(createElement('p', 'reserved-at', `Booked ${booking.reservedAt}`));
+        main.append(createElement('p', 'reserved-at', `Booked ${String(booking.reservedAt).replace('T', ' ').slice(0, 16)}`));
 
         const details = createElement('div', 'booking-details');
         details.append(createElement('div', 'detail-cell', 'Quantity'));

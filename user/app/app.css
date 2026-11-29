@@ -11,7 +11,6 @@ a { color: #496b54; }
 .topbar { min-height: 74px; display: flex; align-items: center; justify-content: space-between; padding: 0 max(24px, calc((100vw - 1200px) / 2)); background: white; border-bottom: 1px solid #e8ede6; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: #30483a; }
 .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: white; background: #496b54; font: italic 27px Georgia, serif; }
-.website-link { font-size: 13px; font-weight: 600; text-decoration: none; }
 .shell { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1200px; min-height: calc(100vh - 74px); margin: auto; background: white; }
 .sidebar { padding: 36px 26px; background: #eaf0e5; }
 .sidebar h2 { font: 28px/1.2 Georgia, serif; margin: 12px 0; }
@@ -57,4 +56,4 @@ input { width: 100%; min-height: 44px; padding: 10px; border: 1px solid #d7e1d6;
 .total { font-weight: 700; }
 #booking-error { color: #a23b31; }
 @media (max-width: 700px) { .shell { display: block; } .sidebar { padding: 18px 22px; } .sidebar h2, .sidebar p:not(.eyebrow) { display: none; } .role-switch { display: flex; margin-top: 10px; } .role-switch button { flex: 1; text-align: center; } .navigation { padding: 0 20px; gap: 18px; } .navigation button { min-height: 58px; font-size: 13px; } main { padding: 30px 20px 60px; } }
-@media (max-width: 350px) { .navigation { gap: 8px; padding: 0 12px; } .website-link { font-size: 12px; } }
+@media (max-width: 350px) { .navigation { gap: 8px; padding: 0 12px; } }

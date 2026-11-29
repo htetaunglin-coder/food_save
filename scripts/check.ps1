@@ -60,9 +60,14 @@ Step 'Shop owner page loads' {
     $page = Invoke-WebRequest "$base/Shop%20owner%20log%20in%20screen/shop-owner-login.html" -UseBasicParsing
     Assert ($page.StatusCode -eq 200) "Status $($page.StatusCode)"
 } | Out-Null
-Step 'App view and its files load' {
-    $page = Invoke-WebRequest "$base/user/app/index.html" -UseBasicParsing
-    Assert ($page.StatusCode -eq 200 -and $page.Content -match 'booking-dialog') 'App page is missing'
+function Page($path, $session) { Invoke-WebRequest "$base$path" -UseBasicParsing -WebSession $session }
+Step 'Signed-out visitor sees the landing page, and the app view sends them to sign in' {
+    $visitor = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    Assert ((Page '/' $visitor).Content -match 'food-grid') 'The landing page did not open for a signed-out visitor'
+    $page = Page '/user/app/index.html' $visitor
+    Assert ($page.Content -match 'customer-login-form' -and $page.Content -notmatch 'customer-role') 'A signed-out visitor could open the app view'
+    $page = Page '/user/app/index.html?role=owner' $visitor
+    Assert ($page.Content -match 'owner-login-form' -and $page.Content -notmatch 'customer-role') 'A signed-out visitor could open the owner app view'
     $script = Invoke-WebRequest "$base/user/app/app.js" -UseBasicParsing
     Assert ($script.StatusCode -eq 200 -and $script.Content -match '/api/bookings') 'App script is missing'
     $style = Invoke-WebRequest "$base/user/app/app.css" -UseBasicParsing
@@ -92,8 +97,8 @@ Step 'Owner email cannot register or sign in as a customer' {
     try { $null = Send 'POST' '/api/customer/register' $fresh @{ name = 'Test'; email = $email; password = $password } } catch { $denied = [int]$_.Exception.Response.StatusCode -eq 409 }
     Assert $denied 'Owner email was accepted for a customer account'
     $denied = $false
-    try { $null = Send 'POST' '/api/customer/login' $fresh @{ email = $email; password = $password } } catch { $denied = [int]$_.Exception.Response.StatusCode -eq 401 }
-    Assert $denied 'Owner email was accepted by customer sign-in'
+    try { $null = Send 'POST' '/api/customer/login' $fresh @{ email = $email; password = $password } } catch { $denied = [int]$_.Exception.Response.StatusCode -eq 409 }
+    Assert $denied 'Customer sign-in did not say this is a shop owner account (409)'
 } | Out-Null
 
 # Simulate closing the browser by keeping persistent cookies but dropping JSESSIONID.
@@ -117,6 +122,9 @@ Step 'Customer email cannot register an owner account' {
     $denied = $false
     try { $null = Send 'POST' '/api/register' $fresh @{ shopName = 'Test'; email = "remember-$stamp@example.com"; password = $password } } catch { $denied = [int]$_.Exception.Response.StatusCode -eq 409 }
     Assert $denied 'Customer email was accepted for an owner account'
+    $denied = $false
+    try { $null = Send 'POST' '/api/login' $fresh @{ email = "remember-$stamp@example.com"; password = $password } } catch { $denied = [int]$_.Exception.Response.StatusCode -eq 409 }
+    Assert $denied 'Owner sign-in did not say this is a customer account (409)'
 } | Out-Null
 Step 'Both remembered accounts survive a new browser session' {
     $script:reopened = New-Object Microsoft.PowerShell.Commands.WebRequestSession
@@ -182,6 +190,14 @@ Step 'A signed-out visitor cannot reserve' {
 Step 'Customer creates an account' {
     $r = Send 'POST' '/api/customer/register' $customer @{ name = 'Self Test'; email = $customerEmail; password = $password }
     Assert ($r.name -eq 'Self Test') 'No customer name in the answer'
+} | Out-Null
+Step 'Signed-in customer goes straight to the app view' {
+    foreach ($path in '/', '/user/index.html', '/user/app/index.html') {
+        Assert ((Page $path $customer).Content -match 'customer-role') "$path did not open the app view"
+    }
+} | Out-Null
+Step 'Signed-in owner can open the owner app view' {
+    Assert ((Page '/user/app/index.html?role=owner' $owner).Content -match 'customer-role') 'The owner app view did not open'
 } | Out-Null
 Step 'Signed-in customer books 2 of the item with no extra details' {
     $r = Send 'POST' '/api/bookings' $customer @{ itemId = $itemId; quantity = 2 }

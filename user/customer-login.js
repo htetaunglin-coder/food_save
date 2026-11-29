@@ -1,13 +1,12 @@
 const loginForm = document.querySelector('#customer-login-form');
 const registerForm = document.querySelector('#customer-register-form');
 let creatingAccount = false;
-const fromApp = new URLSearchParams(location.search).get('from') === 'app';
 
 // A remembered customer may already be signed in when this page opens.
 async function checkCustomerSession() {
   try {
     const response = await fetch('/api/customer/me', { cache: 'no-store' });
-    if (response.ok) location.replace(fromApp ? 'app/index.html' : 'account.html');
+    if (response.ok) location.replace('app/index.html');
   } catch (error) { /* Leave the sign-in form available if the server is unreachable. */ }
 }
 window.addEventListener('pageshow', checkCustomerSession);
@@ -62,11 +61,11 @@ for (const form of [loginForm, registerForm]) {
         body: JSON.stringify({ name: nameField ? nameField.value.trim() : '', email: emailField.value.trim(), password: passwordField.value, rememberMe: form.elements.rememberMe.checked })
       });
       if (!response.ok) {
-        if (response.status === 409) throw new Error('This email already has an account. Please sign in.');
+        if (response.status === 409) throw new Error(isRegistration ? 'This email already has an account. Please sign in, or use Shop owner sign in for a shop account.' : 'This is a shop owner account. Please use Shop owner sign in.');
         if (response.status === 401) throw new Error('Email or password is incorrect.');
         throw new Error('Could not complete your request. Please check your details and try again.');
       }
-      location.href = fromApp ? 'app/index.html' : 'index.html?v=customer-login';
+      location.href = 'app/index.html';
     } catch (error) { message.textContent = error.message || 'Could not connect. Please try again.'; }
     finally { button.disabled = false; toggle.disabled = false; }
   });

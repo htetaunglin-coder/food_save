@@ -80,7 +80,7 @@
         const details = makeElement('div', 'booking-card-details');
         details.append(makeElement('h2', '', booking.foodName));
         details.append(makeElement('p', '', `Shop: ${booking.shopName}`));
-        details.append(makeElement('p', '', `${booking.quantity} portion${booking.quantity === 1 ? '' : 's'} · Ordered ${booking.bookedAt}`));
+        details.append(makeElement('p', '', `${booking.quantity} portion${booking.quantity === 1 ? '' : 's'} · Ordered ${String(booking.bookedAt).replace('T', ' ').slice(0, 16)}`));
         if (booking.salePrice != null && booking.totalPrice != null) {
           const prices = `¥${Number(booking.salePrice).toLocaleString('ja-JP')} each · Total ¥${Number(booking.totalPrice).toLocaleString('ja-JP')}`;
           details.append(makeElement('p', 'booking-price', prices));

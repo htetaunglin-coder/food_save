@@ -95,6 +95,7 @@
       const body = { email: document.querySelector('#email').value, password: document.querySelector('#password').value, shopName: document.querySelector('#shop-name').value, rememberMe: document.querySelector('#owner-remember').checked };
       try {
         const response = await fetch(registering ? '/api/register' : '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        if (response.status === 409) throw new Error(registering ? 'This email already has an account. Please sign in, or use the customer sign in for a customer account.' : 'This is a customer account. Please use the customer sign in page.');
         if (!response.ok) throw new Error(registering ? 'Could not create account. Use a valid email and a password of at least 10 characters.' : 'Email or password is incorrect.');
         location.href = fromApp ? '../user/app/index.html?role=owner' : 'food-reservation.html';
       } catch (error) { message.textContent = error.message; }
