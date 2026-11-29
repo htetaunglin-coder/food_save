@@ -1,6 +1,7 @@
 package com.goodstore;
 
 import java.io.IOException;
+import java.util.Locale;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,23 +21,31 @@ public class PageAccessFilter extends OncePerRequestFilter {
 
     public PageAccessFilter(RememberMeService rememberMe) { this.rememberMe = rememberMe; }
 
+    // Decoded path without ";params", in lower case, without a trailing slash, so "/USER/app/index.html;x" cannot skip the check.
+    private static String path(HttpServletRequest request) {
+        String path = (request.getServletPath() + (request.getPathInfo() == null ? "" : request.getPathInfo())).toLowerCase(Locale.ROOT);
+        while (path.length() > 1 && path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        return path.isEmpty() ? "/" : path;
+    }
     private static boolean isLanding(String path) { return path.equals("/") || path.equals("/user/index.html"); }
-    private static boolean isApp(String path) { return path.equals("/user/app") || path.equals("/user/app/") || path.equals(APP); }
+    private static boolean isApp(String path) { return path.equals("/user/app") || path.equals(APP); }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
+        String path = path(request);
         return !isLanding(path) && !isApp(path);
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        rememberMe.restore(request, "OWNER");
-        rememberMe.restore(request, "CUSTOMER");
+        try {
+            rememberMe.restore(request, "OWNER");
+            rememberMe.restore(request, "CUSTOMER");
+        } catch (RuntimeException databaseDown) { /* Treat as signed out; the page then shows its own "could not load" message. */ }
         HttpSession session = request.getSession(false);
         boolean customer = session != null && session.getAttribute("customerId") instanceof Long;
         boolean owner = session != null && session.getAttribute("shopId") instanceof Long;
-        String path = request.getRequestURI();
+        String path = path(request);
         String target;
         if (isLanding(path)) {
             target = customer ? APP : owner ? OWNER_APP : null;

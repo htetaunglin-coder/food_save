@@ -169,7 +169,8 @@ Step 'A new shop has no unread booking notifications' {
 
 # Smallest valid JPEG header; the server only checks the first two bytes.
 $photo = 'data:image/jpeg;base64,' + [Convert]::ToBase64String([byte[]](0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10))
-$deadline = (Get-Date).AddHours(3).ToString('yyyy-MM-ddTHH:mm', $invariant)
+# Two days ahead: the server checks deadlines in the shop's time zone (APP_TIME_ZONE), which can differ from this PC.
+$deadline = (Get-Date).AddDays(2).ToString('yyyy-MM-ddTHH:mm', $invariant)
 $itemId = $null
 Step 'Owner adds a food item' {
     $r = Send 'POST' '/api/owner/items' $owner @{ name = "Self-test bread $stamp"; quantity = 5; originalPrice = 900; salePrice = 600; deadline = $deadline; photo = $photo }
